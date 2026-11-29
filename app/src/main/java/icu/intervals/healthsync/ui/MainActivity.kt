@@ -1,7 +1,10 @@
 package icu.intervals.healthsync.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.text.Editable
 import android.text.SpannableString
 import android.text.Spanned
@@ -203,7 +206,17 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
+        maybeRequestBatteryOptimizationExemption()
         maybeEnqueueForegroundSync()
+    }
+
+    private fun maybeRequestBatteryOptimizationExemption() {
+        val pm = getSystemService(PowerManager::class.java) ?: return
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = android.net.Uri.parse("package:$packageName")
+        }
+        runCatching { startActivity(intent) }
     }
 
     /**
