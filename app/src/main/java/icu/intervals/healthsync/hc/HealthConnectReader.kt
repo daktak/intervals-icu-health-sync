@@ -43,6 +43,12 @@ class HealthConnectReader(context: Context) {
         suspend fun bucket(time: Instant): DayBuilder? =
             builders[time.atZone(zone).toLocalDate()]
 
+        // Resting Heart Rate is special: providers can write several
+        // RestingHeartRateRecords for one day (morning rolling minimum plus a
+        // later daytime/average value). Keeping the latest would overwrite the
+        // correct morning value for completed past days, so use the day's
+        // minimum instead. Sleep-derived minSleepHr still takes precedence in
+        // WellnessMapper.
         safeRead {
             for (record in readAll<WeightRecord>(window)) {
                 val builder = bucket(record.time) ?: continue
@@ -52,9 +58,7 @@ class HealthConnectReader(context: Context) {
             }
             for (record in readAll<RestingHeartRateRecord>(window)) {
                 val builder = bucket(record.time) ?: continue
-                if (builder.isNewer(KEY_RESTING_HR, record.time)) {
-                    builder.restingHr = record.beatsPerMinute
-                }
+                builder.addRestingHr(record.beatsPerMinute)
             }
             for (record in readAll<HeartRateVariabilityRmssdRecord>(window)) {
                 val builder = bucket(record.time) ?: continue
@@ -98,9 +102,18 @@ class HealthConnectReader(context: Context) {
             }
         }
 
+        // A day's main sleep often starts the previous evening. Read sleep
+        // sessions from one day before the first requested date so the earliest
+        // backfilled day keeps its sleep-derived stats; wake-date attribution
+        // below keeps them off unrelated dates.
+        val sleepWindow = TimeRangeFilter.between(
+            requested.first().minusDays(1).atStartOfDay(zone).toInstant(),
+            windowEnd,
+        )
+
         val mainSleepSessions = mutableListOf<Pair<DayBuilder, SleepSessionRecord>>()
         safeRead {
-            for (record in readAll<SleepSessionRecord>(window)) {
+            for (record in readAll<SleepSessionRecord>(sleepWindow)) {
                 val builder = builders[record.endTime.atZone(zone).toLocalDate()] ?: continue
                 if (!isMainSleep(record, zone)) continue
                 val seconds = sleepDurationSeconds(record)
@@ -272,6 +285,10 @@ class HealthConnectReader(context: Context) {
             respirationCount++
         }
 
+        fun addRestingHr(bpm: Long) {
+            restingHr = RestingHrOfDay.lowest(listOfNotNull(restingHr, bpm))
+        }
+
         fun addSleepSeconds(seconds: Long) {
             sleepSeconds = (sleepSeconds ?: 0L) + seconds
         }
@@ -326,7 +343,6 @@ class HealthConnectReader(context: Context) {
 
     private companion object {
         const val KEY_WEIGHT = "weight"
-        const val KEY_RESTING_HR = "resting_hr"
         const val KEY_HRV = "hrv"
         const val KEY_VO2 = "vo2"
         const val KEY_BLOOD_PRESSURE = "blood_pressure"

@@ -7,6 +7,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
 sealed class UploadResult {
@@ -36,6 +39,36 @@ class IntervalsClient(
             } else {
                 UploadResult.Failure(response.code, responseBody.take(300))
             }
+        }
+    }
+
+    /**
+     * Reads existing wellness records for [oldest]..[newest] so callers can
+     * avoid overwriting fields that intervals.icu already has. Returns a map
+     * keyed by the record's `id` (ISO date).
+     */
+    fun getWellness(oldest: LocalDate, newest: LocalDate): Map<String, JSONObject> {
+        val request = Request.Builder()
+            .url("$baseUrl/api/v1/athlete/0/wellness?oldest=$oldest&newest=$newest")
+            .header("Authorization", Credentials.basic(API_USERNAME, apiKey))
+            .get()
+            .build()
+
+        return httpClient.newCall(request).execute().use { response ->
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("intervals.icu error ${response.code}: $responseBody")
+            }
+            val array = JSONArray(responseBody)
+            val map = mutableMapOf<String, JSONObject>()
+            for (i in 0 until array.length()) {
+                val record = array.optJSONObject(i) ?: continue
+                val id = record.optString("id", "")
+                if (id.isNotEmpty()) {
+                    map[id] = record
+                }
+            }
+            map
         }
     }
 

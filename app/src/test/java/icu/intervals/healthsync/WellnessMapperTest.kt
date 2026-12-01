@@ -102,6 +102,18 @@ class WellnessMapperTest {
     }
 
     @Test
+    fun pastDayFallsBackToRestingHrRecordWhenSleepMinAbsent() {
+        val day = DayStats(
+            date = date.minusDays(1),
+            restingHr = 49L,
+        )
+
+        val entry = WellnessMapper.map(listOf(day), allGroups).single()
+
+        assertEquals(49L, entry.restingHR!!)
+    }
+
+    @Test
     fun keepsDayWithOnlyMinSleepHr() {
         val day = DayStats(
             date = date,

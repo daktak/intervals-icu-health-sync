@@ -76,6 +76,14 @@
             android:checked="true"
             android:text="@string/label_nutrition" />
 
+        <CheckBox
+            android:id="@+id/fill_missing_only"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:checked="true"
+            android:text="@string/label_fill_missing_only" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

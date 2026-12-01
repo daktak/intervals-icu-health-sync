@@ -11,8 +11,8 @@ android {
         applicationId = "icu.intervals.healthsync"
         minSdk = 28
         targetSdk = 34
-        versionCode = 11
-        versionName = "0.7.4"
+        versionCode = 12
+        versionName = "0.8.0"
     }
 
     buildTypes {

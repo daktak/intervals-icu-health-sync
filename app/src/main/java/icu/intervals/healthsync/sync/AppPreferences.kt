@@ -48,6 +48,13 @@ class AppPreferences(context: Context) {
             prefs.edit().putInt(KEY_LAST_FOREGROUND_REFRESH_EPOCH_DAY, value).apply()
         }
 
+    /** When true, past days (before today) are only filled for fields still missing on intervals.icu. */
+    var fillMissingOnly: Boolean
+        get() = prefs.getBoolean(KEY_FILL_MISSING_ONLY, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_FILL_MISSING_ONLY, value).apply()
+        }
+
     fun isGroupEnabled(group: MetricGroup): Boolean =
         prefs.getBoolean(groupKey(group), true)
 
@@ -67,5 +74,6 @@ class AppPreferences(context: Context) {
         const val KEY_LAST_RESULT = "last_result"
         const val KEY_MORNING_SYNC_MINUTE_OF_DAY = "morning_sync_minute_of_day"
         const val KEY_LAST_FOREGROUND_REFRESH_EPOCH_DAY = "last_foreground_refresh_epoch_day"
+        const val KEY_FILL_MISSING_ONLY = "fill_missing_only"
     }
 }

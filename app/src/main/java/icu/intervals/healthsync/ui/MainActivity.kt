@@ -132,6 +132,11 @@ class MainActivity : AppCompatActivity() {
             prefs.setGroupEnabled(MetricGroup.NUTRITION, checked)
         }
 
+        binding.fillMissingOnly.isChecked = prefs.fillMissingOnly
+        binding.fillMissingOnly.setOnCheckedChangeListener { _, checked ->
+            prefs.fillMissingOnly = checked
+        }
+
         binding.morningSyncInput.setText(SyncSchedule.formatMinuteOfDay(prefs.morningSyncMinuteOfDay))
         binding.morningSyncInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

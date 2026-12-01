@@ -4,6 +4,7 @@ import android.content.Context
 import icu.intervals.healthsync.hc.HealthConnectReader
 import icu.intervals.healthsync.icu.IntervalsClient
 import icu.intervals.healthsync.icu.UploadResult
+import icu.intervals.healthsync.map.WellnessGapFilter
 import icu.intervals.healthsync.map.WellnessMapper
 import java.io.IOException
 import java.time.Instant
@@ -32,17 +33,40 @@ class SyncService(private val context: Context) {
         return try {
             val days = HealthConnectReader(context).readDays(dates)
             val entries = WellnessMapper.map(days.values, prefs.enabledGroups())
-            if (entries.isEmpty()) {
+
+            val entriesToUpload = if (prefs.fillMissingOnly && dates.isNotEmpty()) {
+                val today = LocalDate.now(zone)
+                val existing = IntervalsClient(apiKey).getWellness(dates.first(), dates.last())
+                entries.flatMap { entry ->
+                    val date = LocalDate.parse(entry.id)
+                    if (date == today) {
+                        // Today is always a full upsert.
+                        listOf(entry)
+                    } else {
+                        WellnessGapFilter.filter(entry, existing[entry.id]).let { listOfNotNull(it) }
+                    }
+                }
+            } else {
+                entries
+            }
+
+            if (entriesToUpload.isEmpty()) {
                 prefs.lastSyncMillis = System.currentTimeMillis()
                 remember(
                     prefs,
                     Outcome(true, "No Health Connect data in the last ${dates.size} day(s)"),
                 )
             } else {
-                when (val result = IntervalsClient(apiKey).putWellnessBulk(entries)) {
+                when (val result = IntervalsClient(apiKey).putWellnessBulk(entriesToUpload)) {
                     is UploadResult.Success -> {
                         prefs.lastSyncMillis = System.currentTimeMillis()
-                        remember(prefs, Outcome(true, "Uploaded ${result.dayCount} day(s) to intervals.icu"))
+                        remember(
+                            prefs,
+                            Outcome(
+                                true,
+                                "Uploaded ${result.dayCount} day(s) to intervals.icu",
+                            ),
+                        )
                     }
                     is UploadResult.Failure -> {
                         val retryable = result.code == 429 || result.code >= 500
@@ -57,6 +81,10 @@ class SyncService(private val context: Context) {
                     }
                 }
             }
+        } catch (e: IOException) {
+            // GET wellness (gap fill) or PUT network failure: don't overwrite
+            // past days blindly. Report as retryable so background sync can try again.
+            remember(prefs, Outcome(false, "Network error: ${e.message}", retryable = true))
         } catch (e: SecurityException) {
             remember(
                 prefs,
@@ -65,8 +93,6 @@ class SyncService(private val context: Context) {
                     "Health Connect permission missing - tap \"Grant Health Connect access\"",
                 ),
             )
-        } catch (e: IOException) {
-            remember(prefs, Outcome(false, "Network error: ${e.message}", retryable = true))
         } catch (e: Exception) {
             remember(prefs, Outcome(false, "Sync failed: ${e.message ?: e}"))
         }
