@@ -3,6 +3,7 @@ package icu.intervals.healthsync.map
 import icu.intervals.healthsync.model.WellnessEntry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,8 +41,32 @@ class WellnessGapFilterTest {
 
         val result = WellnessGapFilter.filter(entry, existing)
 
-        // Every field already present on the server, so nothing to upload.
-        assertNull(result)
+        // Weight is a live measurement, so a fresh reading supersedes the stored
+        // value; the other fields already present on the server are still skipped.
+        assertNotNull(result)
+        assertEquals(70.0, result!!.weight!!, 0.0)
+        assertNull(result.restingHR)
+        assertNull(result.steps)
+        assertNull(result.hydrationVolume)
+        assertNull(result.kcalConsumed)
+    }
+
+    @Test
+    fun freshWeightSupersedesStoredValue() {
+        val existing = JSONObject().apply {
+            put("weight", 70.0)
+        }
+
+        val freshEntry = WellnessEntry(
+            id = "2026-10-07",
+            weight = 68.5,
+        )
+
+        val result = WellnessGapFilter.filter(freshEntry, existing)
+
+        // A fresh weigh-in must not be blocked by a weight already stored.
+        assertNotNull(result)
+        assertEquals(68.5, result!!.weight!!, 0.0)
     }
 
     @Test
@@ -105,8 +130,15 @@ class WellnessGapFilterTest {
 
     @Test
     fun nothingRemainingReturnsNull() {
+        val entry = WellnessEntry(
+            id = "2026-10-07",
+            restingHR = 58L,
+            steps = 4_000L,
+            hydrationVolume = 0.0,
+            kcalConsumed = 0,
+        )
+
         val existing = JSONObject().apply {
-            put("weight", 70.0)
             put("restingHR", 58)
             put("steps", 4_000)
             put("hydrationVolume", 0.0)

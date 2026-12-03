@@ -32,7 +32,11 @@ object WellnessGapFilter {
 
         return WellnessEntry(
             id = entry.id,
-            weight = keep(entry.weight, "weight", existing),
+            // Weight is a live measurement (latest weigh-in): a fresh Health
+            // Connect reading supersedes the stored value, so it is carried
+            // through even when intervals.icu already has a weight for the day.
+            // Truly-missing fields are still backfilled through [keep].
+            weight = entry.weight,
             restingHR = keep(entry.restingHR, "restingHR", existing),
             hrv = keep(entry.hrv, "hrv", existing),
             sleepSecs = keep(entry.sleepSecs, "sleepSecs", existing),
