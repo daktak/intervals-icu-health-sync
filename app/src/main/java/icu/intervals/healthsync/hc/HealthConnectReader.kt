@@ -43,6 +43,26 @@ class HealthConnectReader(context: Context) {
         suspend fun bucket(time: Instant): DayBuilder? =
             builders[time.atZone(zone).toLocalDate()]
 
+        // Weight is a sparse event: Health Connect only has a WeightRecord on
+        // the day of an actual weigh-in. Read a lookback before the window so
+        // the latest weigh-in can be carried forward onto later days; the
+        // per-day flag keeps carried values from overwriting stored weights.
+        val weighIns = mutableListOf<Pair<Instant, Double>>()
+        safeRead {
+            val weightWindow = TimeRangeFilter.between(
+                windowStart.minus(Duration.ofDays(WEIGHT_LOOKBACK_DAYS)),
+                windowEnd,
+            )
+            for (record in readAll<WeightRecord>(weightWindow)) {
+                weighIns += record.time to record.weight.inKilograms
+            }
+        }
+        for ((date, carried) in WeightCarryForward.resolve(weighIns, requested, zone)) {
+            val builder = builders[date] ?: continue
+            builder.weightKg = carried.kg
+            builder.weightMeasured = carried.measured
+        }
+
         // Resting Heart Rate is special: providers can write several
         // RestingHeartRateRecords for one day (morning rolling minimum plus a
         // later daytime/average value). Keeping the latest would overwrite the
@@ -50,12 +70,6 @@ class HealthConnectReader(context: Context) {
         // minimum instead. Sleep-derived minSleepHr still takes precedence in
         // WellnessMapper.
         safeRead {
-            for (record in readAll<WeightRecord>(window)) {
-                val builder = bucket(record.time) ?: continue
-                if (builder.isNewer(KEY_WEIGHT, record.time)) {
-                    builder.weightKg = record.weight.inKilograms
-                }
-            }
             for (record in readAll<RestingHeartRateRecord>(window)) {
                 val builder = bucket(record.time) ?: continue
                 builder.addRestingHr(record.beatsPerMinute)
@@ -244,6 +258,7 @@ class HealthConnectReader(context: Context) {
         private val latestAt = HashMap<String, Instant>()
 
         var weightKg: Double? = null
+        var weightMeasured: Boolean = false
         var restingHr: Long? = null
         var hrvRmssdMs: Double? = null
         var vo2Max: Double? = null
@@ -320,6 +335,7 @@ class HealthConnectReader(context: Context) {
         fun toDayStats(): DayStats = DayStats(
             date = date,
             weightKg = weightKg,
+            weightMeasured = weightMeasured,
             restingHr = restingHr,
             hrvRmssdMs = hrvRmssdMs,
             sleepSecs = sleepSeconds,
@@ -342,12 +358,12 @@ class HealthConnectReader(context: Context) {
     }
 
     private companion object {
-        const val KEY_WEIGHT = "weight"
         const val KEY_HRV = "hrv"
         const val KEY_VO2 = "vo2"
         const val KEY_BLOOD_PRESSURE = "blood_pressure"
         const val KEY_GLUCOSE = "glucose"
         const val KEY_BODY_FAT = "body_fat"
         const val MAX_SLEEP_SECONDS = 18 * 60 * 60L
+        const val WEIGHT_LOOKBACK_DAYS = 365L
     }
 }

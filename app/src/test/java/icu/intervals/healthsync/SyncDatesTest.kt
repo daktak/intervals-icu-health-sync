@@ -62,6 +62,23 @@ class SyncDatesTest {
 
         assertEquals(
             listOf(
+                today.minusDays(2),
+                today.minusDays(1),
+                today,
+            ),
+            dates,
+        )
+    }
+
+    @Test
+    fun incrementalRunAlwaysIncludesCorrectionWindow() {
+        val lastSync = today.atTime(8, 0).atZone(zone).toInstant()
+
+        val dates = SyncService.resolveSyncDates(lastSync.toEpochMilli(), null, today, zone)
+
+        assertEquals(
+            listOf(
+                today.minusDays(2),
                 today.minusDays(1),
                 today,
             ),

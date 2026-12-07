@@ -34,16 +34,23 @@ class SyncService(private val context: Context) {
             val days = HealthConnectReader(context).readDays(dates)
             val entries = WellnessMapper.map(days.values, prefs.enabledGroups())
 
-            val entriesToUpload = if (prefs.fillMissingOnly && dates.isNotEmpty()) {
-                val today = LocalDate.now(zone)
+            val entriesToUpload = if (dates.isNotEmpty() && entries.isNotEmpty()) {
                 val existing = IntervalsClient(apiKey).getWellness(dates.first(), dates.last())
+                val correctionStart = today.minusDays(CORRECTION_DAYS - 1)
                 entries.flatMap { entry ->
                     val date = LocalDate.parse(entry.id)
-                    if (date == today) {
+                    when {
                         // Today is always a full upsert.
-                        listOf(entry)
-                    } else {
-                        WellnessGapFilter.filter(entry, existing[entry.id]).let { listOfNotNull(it) }
+                        date == today -> listOf(entry)
+                        // Recent days may still receive late records: repair
+                        // growing totals instead of only filling gaps.
+                        !date.isBefore(correctionStart) ->
+                            listOfNotNull(
+                                WellnessGapFilter.filter(entry, existing[entry.id], correction = true)
+                            )
+                        prefs.fillMissingOnly ->
+                            listOfNotNull(WellnessGapFilter.filter(entry, existing[entry.id]))
+                        else -> listOf(entry)
                     }
                 }
             } else {
@@ -107,6 +114,9 @@ class SyncService(private val context: Context) {
         const val AUTO_BACKFILL_DAYS = 30L
         const val MAX_WINDOW_DAYS = 60L
 
+        /** Recent days re-read on every sync so late records can repair them. */
+        const val CORRECTION_DAYS = 3L
+
         fun resolveSyncDates(
             lastSyncMillis: Long,
             daysBack: Int?,
@@ -120,7 +130,12 @@ class SyncService(private val context: Context) {
             val fromDate = if (lastSyncMillis <= 0L) {
                 today.minusDays(AUTO_BACKFILL_DAYS)
             } else {
-                Instant.ofEpochMilli(lastSyncMillis).atZone(zone).toLocalDate().minusDays(1)
+                val incrementalStart =
+                    Instant.ofEpochMilli(lastSyncMillis).atZone(zone).toLocalDate().minusDays(1)
+                // Always revisit the correction window: late-arriving Health
+                // Connect records for recent days would otherwise be missed.
+                val correctionStart = today.minusDays(CORRECTION_DAYS - 1)
+                if (incrementalStart.isAfter(correctionStart)) correctionStart else incrementalStart
             }
             val floor = today.minusDays(MAX_WINDOW_DAYS - 1)
             val start = if (fromDate.isBefore(floor)) floor else fromDate

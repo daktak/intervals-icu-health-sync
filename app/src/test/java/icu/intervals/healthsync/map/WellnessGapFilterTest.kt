@@ -147,4 +147,83 @@ class WellnessGapFilterTest {
 
         assertNull(WellnessGapFilter.filter(entry, existing))
     }
+
+    @Test
+    fun carriedWeightDoesNotOverwriteStoredValue() {
+        val existing = JSONObject().apply {
+            put("weight", 70.0)
+        }
+        val carried = WellnessEntry(id = "2026-10-07", weight = 69.0, weightMeasured = false)
+
+        assertNull(WellnessGapFilter.filter(carried, existing))
+    }
+
+    @Test
+    fun carriedWeightFillsMissingServerValue() {
+        val existing = JSONObject().apply {
+            put("weight", JSONObject.NULL)
+        }
+        val carried = WellnessEntry(id = "2026-10-07", weight = 69.0, weightMeasured = false)
+
+        val result = WellnessGapFilter.filter(carried, existing)
+
+        assertNotNull(result)
+        assertEquals(69.0, result!!.weight!!, 0.0)
+    }
+
+    @Test
+    fun correctionReplacesLowerStaleTotal() {
+        val entry = WellnessEntry(id = "2026-10-07", kcalConsumed = 800)
+        val existing = JSONObject().apply {
+            put("kcalConsumed", 579)
+        }
+
+        val result = WellnessGapFilter.filter(entry, existing, correction = true)
+
+        assertNotNull(result)
+        assertEquals(800, result!!.kcalConsumed!!)
+    }
+
+    @Test
+    fun correctionKeepsHigherServerTotal() {
+        val entry = WellnessEntry(id = "2026-10-07", kcalConsumed = 800)
+        val existing = JSONObject().apply {
+            put("kcalConsumed", 900)
+        }
+
+        assertNull(WellnessGapFilter.filter(entry, existing, correction = true))
+    }
+
+    @Test
+    fun correctionReplacesAllowedZero() {
+        val entry = WellnessEntry(id = "2026-10-07", kcalConsumed = 800)
+        val existing = JSONObject().apply {
+            put("kcalConsumed", 0)
+        }
+
+        val result = WellnessGapFilter.filter(entry, existing, correction = true)
+
+        assertNotNull(result)
+        assertEquals(800, result!!.kcalConsumed!!)
+    }
+
+    @Test
+    fun correctionDoesNotOverwriteNonTotalFields() {
+        val entry = WellnessEntry(id = "2026-10-07", restingHR = 58L)
+        val existing = JSONObject().apply {
+            put("restingHR", 50)
+        }
+
+        assertNull(WellnessGapFilter.filter(entry, existing, correction = true))
+    }
+
+    @Test
+    fun withoutCorrectionLowerStaleTotalIsKept() {
+        val entry = WellnessEntry(id = "2026-10-07", kcalConsumed = 800)
+        val existing = JSONObject().apply {
+            put("kcalConsumed", 579)
+        }
+
+        assertNull(WellnessGapFilter.filter(entry, existing))
+    }
 }

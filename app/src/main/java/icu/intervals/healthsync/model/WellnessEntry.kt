@@ -5,6 +5,7 @@ import org.json.JSONObject
 data class WellnessEntry(
     val id: String,
     val weight: Double? = null,
+    val weightMeasured: Boolean = true,
     val restingHR: Long? = null,
     val hrv: Double? = null,
     val sleepSecs: Long? = null,

@@ -36,6 +36,7 @@ class WellnessMapperTest {
         val entry = entries.single()
         assertEquals("2026-10-08", entry.id)
         assertEquals(70.1, entry.weight!!, 0.0)
+        assertTrue(entry.weightMeasured)
         assertEquals(48L, entry.restingHR!!)
         assertEquals(42.4, entry.hrv!!, 0.0)
         assertEquals(25_200L, entry.sleepSecs!!)
@@ -74,6 +75,16 @@ class WellnessMapperTest {
         assertEquals(250.6, entry.carbohydrates!!, 0.0)
         assertEquals(140.1, entry.protein!!, 0.0)
         assertEquals(70.0, entry.fatTotal!!, 0.0)
+    }
+
+    @Test
+    fun mapsCarriedWeightAsNotMeasured() {
+        val day = DayStats(date = date, weightKg = 70.0, weightMeasured = false)
+
+        val entry = WellnessMapper.map(listOf(day), allGroups).single()
+
+        assertEquals(70.0, entry.weight!!, 0.0)
+        assertFalse(entry.weightMeasured)
     }
 
     @Test

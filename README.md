@@ -56,6 +56,13 @@ attached.
 
 - Sleep is attributed to the **wake date** (only main sleep: ends before 06:00
   or starts after 18:00, capped at 18 h)
+- Weight is seeded from the latest weigh-in and carried forward onto later
+  days; a measured weigh-in is authoritative, a carried value only fills a
+  missing intervals.icu weight
+- Incremental sync always re-reads the last 3 days. Within that correction
+  window, growing daily totals (nutrition, steps, sleep, hydration) replace a
+  smaller stored value, since late Health Connect records can only increase a
+  completed day's total
 - HRV maps to `hrv` (rMSSD); Health Connect has no SDNN, so `hrvSDNN` is not sent
 - Steps and nutrition are daily totals; SpO2 and respiration are daily averages;
   instantaneous metrics (weight, HR, BP, …) use the latest record of the day

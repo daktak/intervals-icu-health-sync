@@ -17,8 +17,9 @@
     <string name="label_nutrition">Nutrition &amp; hydration</string>
     <string name="label_fill_missing_only">Backfill missing values only</string>
     <string name="summary_fill_missing_only">
-        When on, past days only get fields intervals.icu is still missing.
-        Turn off once to repair incorrectly stored past days, then backfill again.
+        The last 3 days are always repaired (late-arriving totals and weigh-ins).
+        When on, older past days only get fields intervals.icu is still missing.
+        Turn off once to overwrite all past days, then backfill again.
     </string>
     <string name="label_close">Close</string>
     <string name="rationale_title">Privacy</string>

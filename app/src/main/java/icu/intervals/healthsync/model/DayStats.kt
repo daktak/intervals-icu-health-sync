@@ -5,6 +5,7 @@ import java.time.LocalDate
 data class DayStats(
     val date: LocalDate,
     val weightKg: Double? = null,
+    val weightMeasured: Boolean = true,
     val restingHr: Long? = null,
     val hrvRmssdMs: Double? = null,
     val sleepSecs: Long? = null,
